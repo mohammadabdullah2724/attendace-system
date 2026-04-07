@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Daily Attendance Report</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg:       #f5f4ef;
+    --surface:  #ffffff;
+    --border:   #b0a898;
+    --header-bg:#2c3e50;
+    --accent:   #1a5276;
+    --accent2:  #1e8449;
+    --danger:   #c0392b;
+    --warn:     #d68910;
+    --unit-bg:  #d6eaf8;
+    --total-bg: #d5f5e3;
+    --grand-bg: #2c3e50;
+    --grand-fg: #ffffff;
+    --text:     #1a1a1a;
+    --muted:    #666;
+    --shadow:   0 2px 12px rgba(0,0,0,.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    background: var(--header-bg);
+    color: #fff;
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .topbar h1 { font-family:'Noto Serif',serif; font-size:1.1rem; flex:1; }
+  .topbar .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .topbar input[type=date],
+  .topbar select {
+    background:#3d5166; border:1px solid #5d7080; color:#fff;
+    padding:5px 10px; border-radius:4px; font-size:.85rem;
+  }
+  .topbar input[type=date]::-webkit-calendar-picker-indicator { filter:invert(1); }
+  .btn {
+    padding:6px 14px; border-radius:4px; border:none;
+    font-size:.82rem; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:5px;
+    transition: opacity .15s;
+  }
+  .btn:hover { opacity:.85; }
+  .btn-primary   { background:#2e86c1; color:#fff; }
+  .btn-success   { background:#1e8449; color:#fff; }
+  .btn-warning   { background:#d68910; color:#fff; }
+  .btn-danger    { background:#c0392b; color:#fff; }
+  .btn-outline   { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.5); }
+
+  /* ── MAIN WRAPPER ── */
+  .wrapper { max-width:1400px; margin:0 auto; padding:16px; }
+
+  /* ── REPORT CARD ── */
+  .report-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:4px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    margin-bottom:20px;
+  }
+
+  /* ── REPORT HEADER ── */
+  .report-header {
+    text-align:center;
+    padding:14px 24px 10px;
+    border-bottom:2px solid var(--border);
+  }
+  .report-header .company-name {
+    font-family:'Noto Serif',serif;
+    font-size:1.35rem;
+    font-weight:700;
+    letter-spacing:.02em;
+  }
+  .report-header .company-addr {
+    font-size:.82rem;
+    color:var(--muted);
+    margin-top:2px;
+  }
+  .report-meta {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    padding:8px 16px;
+    border-bottom:1px solid var(--border);
+    background:#f9f8f5;
+  }
+  .report-meta .meta-title {
+    font-weight:700;
+    font-size:.9rem;
+  }
+  .report-meta .meta-date {
+    font-size:.85rem;
+    color:var(--muted);
+  }
+  .report-meta .meta-date span { font-weight:700; color:var(--text); }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x:auto; }
+  table {
+    width:100%;
+    border-collapse:collapse;
+    font-size:.74rem;
+  }
+  thead tr th {
+    background:var(--accent);
+    color:#fff;
+    padding:7px 5px;
+    text-align:center;
+    border:1px solid #1a3a52;
+    font-weight:600;
+    white-space:nowrap;
+    font-size:.72rem;
+    letter-spacing:.01em;
+  }
+  thead tr th:nth-child(2) { text-align:left; padding-left:8px; }
+
+  tbody tr td {
+    padding:5px 5px;
+    border:1px solid #d4cfc8;
+    text-align:center;
+    white-space:nowrap;
+    font-size:.73rem;
+  }
+  tbody tr td:nth-child(2) { text-align:left; padding-left:8px; }
+
+  tbody tr:hover td { background:#f0ece4 !important; }
+
+  /* unit header row */
+  .unit-row td {
+    background:var(--unit-bg) !important;
+    font-weight:700;
+    font-size:.73rem;
+    color:#1a3a52;
+    padding:4px 8px;
+  }
+
+  /* subtotal row */
+  .subtotal-row td {
+    background:var(--total-bg) !important;
+    font-weight:700;
+  }
+
+  /* grand total row */
+  .grand-row td {
+    background:var(--grand-bg) !important;
+    color:var(--grand-fg) !important;
+    font-weight:700;
+  }
+
+  .pct { color:var(--muted); font-size:.68rem; }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,.45); z-index:100;
+    align-items:center; justify-content:center;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:#fff; border-radius:6px; width:420px; max-width:95vw;
+    box-shadow:0 8px 32px rgba(0,0,0,.25); overflow:hidden;
+  }
+  .modal-header {
+    background:var(--accent); color:#fff;
+    padding:12px 18px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-weight:700; font-size:.95rem;
+  }
+  .modal-header .close { cursor:pointer; font-size:1.2rem; opacity:.8; }
+  .modal-body { padding:18px; }
+  .modal-body label { display:block; font-size:.8rem; font-weight:600; margin-bottom:3px; margin-top:12px; color:#333; }
+  .modal-body label:first-child { margin-top:0; }
+  .modal-body input, .modal-body select {
+    width:100%; padding:7px 10px; border:1px solid #ccc;
+    border-radius:4px; font-size:.85rem;
+  }
+  .modal-footer {
+    padding:12px 18px;
+    background:#f5f5f5;
+    display:flex; justify-content:flex-end; gap:8px;
+    border-top:1px solid #e0e0e0;
+  }
+
+  /* ── UPLOAD AREA ── */
+  .upload-zone {
+    border:2px dashed #aaa; border-radius:6px;
+    padding:28px 20px; text-align:center;
+    cursor:pointer; color:var(--muted);
+    transition:border-color .2s, background .2s;
+    margin-bottom:10px;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color:var(--accent2); background:#f0fff4; }
+  .upload-zone .icon { font-size:2rem; margin-bottom:6px; }
+  .upload-zone p { font-size:.82rem; }
+  .upload-zone strong { color:var(--accent2); }
+
+  /* ── TOAST ── */
+  .toast {
+    position:fixed; bottom:24px; right:24px;
+    background:#1e8449; color:#fff;
+    padding:10px 18px; border-radius:5px;
+    font-size:.85rem; box-shadow:var(--shadow);
+    display:none; z-index:200;
+    animation: fadeIn .3s;
+  }
+  .toast.error { background:#c0392b; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  /* ── SUMMARY CARDS ── */
+  .summary-strip {
+    display:flex; gap:10px; flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+  .s-card {
+    flex:1; min-width:110px;
+    background:var(--surface);
+    border-radius:5px; padding:10px 14px;
+    box-shadow:var(--shadow);
+    border-left:4px solid var(--accent);
+  }
+  .s-card .s-label { font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .s-card .s-val { font-size:1.4rem; font-weight:700; margin-top:2px; }
+  .s-card.present { border-color:var(--accent2); }
+  .s-card.absent  { border-color:var(--danger); }
+  .s-card.late    { border-color:var(--warn); }
+
+  @media print {
+    .topbar, .summary-strip, .modal-overlay, .toast { display:none !important; }
+    body { background:#fff; }
+    .wrapper { padding:0; }
+    .report-card { box-shadow:none; border:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <h1>📋 Daily Attendance Report System</h1>
+  <div class="controls">
+    <input type="date" id="reportDate"/>
+    <button class="btn btn-primary" onclick="loadReport()">🔄 Load Report</button>
+    <button class="btn btn-success" onclick="openAddEmp()">➕ Add Employee</button>
+    <button class="btn btn-warning" onclick="openUpload()">📂 Upload File</button>
+    <button class="btn btn-outline" onclick="window.print()">🖨️ Print</button>
+  </div>
+</div>
+
+<div class="wrapper">
+
+  <!-- SUMMARY CARDS -->
+  <div class="summary-strip" id="summaryStrip">
+    <div class="s-card"><div class="s-label">Total Strength</div><div class="s-val" id="sumStrength">—</div></div>
+    <div class="s-card present"><div class="s-label">Present</div><div class="s-val" id="sumPresent">—</div></div>
+    <div class="s-card absent"><div class="s-label">Absent</div><div class="s-val" id="sumAbsent">—</div></div>
+    <div class="s-card late"><div class="s-label">Late</div><div class="s-val" id="sumLate">—</div></div>
+    <div class="s-card"><div class="s-label">Leave</div><div class="s-val" id="sumLeave">—</div></div>
+    <div class="s-card"><div class="s-label">Un-Process</div><div class="s-val" id="sumUnprocess">—</div></div>
+  </div>
+
+  <!-- REPORT CARD -->
+  <div class="report-card">
+    <div class="report-header">
+      <div class="company-name" id="companyName">Loading…</div>
+      <div class="company-addr" id="companyAddr"></div>
+    </div>
+    <div class="report-meta">
+      <div>
+        <div class="meta-title">Daily Attendance Summary Section Wise</div>
+      </div>
+      <div class="meta-date">Work Date : <span id="displayDate">—</span></div>
+    </div>
+    <div class="tbl-wrap">
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th style="width:38px">SL<br/>NO</th>
+            <th style="min-width:130px">SECTION NAME</th>
+            <th>TOTAL<br/>STRENGTH</th>
+            <th>PRESENT</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>ABSENT</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>LEAVE</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>LATE</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>W/H</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>UN<br/>PROCESS</th>
+            <th>% OF<br/>TOTAL</th>
+            <th>LEFT</th>
+            <th>% OF<br/>TOTAL</th>
+            <th style="min-width:80px">REMARKS</th>
+          </tr>
+        </thead>
+        <tbody id="reportBody">
+          <tr><td colspan="18" style="text-align:center;padding:24px;color:#999">Select a date and click Load Report</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ADD EMPLOYEE MODAL -->
+<div class="modal-overlay" id="addEmpModal">
+  <div class="modal">
+    <div class="modal-header">
+      ➕ Add New Employee
+      <span class="close" onclick="closeModal('addEmpModal')">✕</span>
+    </div>
+    <div class="modal-body">
+      <label>Employee Code (optional)</label>
+      <input type="text" id="newEmpCode" placeholder="e.g. EMP-001"/>
+      <label>Employee Name *</label>
+      <input type="text" id="newEmpName" placeholder="Full name"/>
+      <label>Section *</label>
+      <select id="newEmpSection"></select>
+      <label>Attendance Date</label>
+      <input type="date" id="newEmpDate"/>
+      <label>Status</label>
+      <select id="newEmpStatus">
+        <option value="present">Present</option>
+        <option value="absent">Absent</option>
+        <option value="leave">Leave</option>
+        <option value="late">Late</option>
+        <option value="wh">W/H</option>
+        <option value="unprocess">Un-Process</option>
+        <option value="left">Left</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" style="color:#333;border-color:#ccc" onclick="closeModal('addEmpModal')">Cancel</button>
+      <button class="btn btn-success" onclick="addEmployee()">✅ Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      📂 Upload Excel / CSV File
+      <span class="close" onclick="closeModal('uploadModal')">✕</span>
+    </div>
+    <div class="modal-body">
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📊</div>
+        <p>Click or drag & drop your file here</p>
+        <p style="margin-top:4px"><strong>.xlsx</strong> or <strong>.csv</strong> supported</p>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(this)"/>
+      <div id="fileInfo" style="font-size:.8rem;color:#555;margin-bottom:8px;"></div>
+      <div style="background:#fffde7;border:1px solid #f9e05a;border-radius:4px;padding:10px;font-size:.75rem;color:#555">
+        <strong>📌 Required columns:</strong><br/>
+        <code>emp_name</code>, <code>section</code><br/>
+        <strong>Optional:</strong>
+        <code>emp_code</code>, <code>unit</code>, <code>status</code> (present/absent/leave/late/wh/unprocess/left), <code>date</code> (YYYY-MM-DD)
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" style="color:#333;border-color:#ccc" onclick="closeModal('uploadModal')">Cancel</button>
+      <button class="btn btn-warning" onclick="uploadFile()" id="uploadBtn" disabled>📤 Upload</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+let selectedFile = null;
+let sectionsCache = [];
+
+// ── INIT ────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('reportDate').value = today;
+  document.getElementById('newEmpDate').value = today;
+  await loadCompany();
+  await loadSections();
+  await loadReport();
+});
+
+// ── COMPANY ─────────────────────────────────────────────────
+async function loadCompany() {
+  try {
+    const r = await fetch('/api/company');
+    const d = await r.json();
+    document.getElementById('companyName').textContent = d.company_name || 'Company Name';
+    document.getElementById('companyAddr').textContent = d.company_address || '';
+  } catch(e) {}
+}
+
+// ── SECTIONS ────────────────────────────────────────────────
+async function loadSections() {
+  try {
+    const r = await fetch('/api/sections');
+    sectionsCache = await r.json();
+    const sel = document.getElementById('newEmpSection');
+    sel.innerHTML = sectionsCache.map(s =>
+      `<option value="${s.id}">${s.name} (${s.unit})</option>`
+    ).join('');
+  } catch(e) {}
+}
+
+// ── REPORT ──────────────────────────────────────────────────
+async function loadReport() {
+  const date = document.getElementById('reportDate').value;
+  if (!date) return;
+
+  document.getElementById('displayDate').textContent = formatDate(date);
+
+  try {
+    const r = await fetch(`/api/attendance?date=${date}`);
+    const d = await r.json();
+    renderReport(d.rows || []);
+  } catch(e) {
+    showToast('Error loading report: ' + e.message, true);
+  }
+}
+
+function renderReport(rows) {
+  const tbody = document.getElementById('reportBody');
+  tbody.innerHTML = '';
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:24px;color:#999">No data for this date.</td></tr>';
+    updateSummary([]);
+    return;
+  }
+
+  // Group by unit
+  const units = {};
+  rows.forEach(r => {
+    if (!units[r.unit]) units[r.unit] = [];
+    units[r.unit].push(r);
+  });
+
+  let sl = 1;
+  Object.keys(units).sort().forEach(unit => {
+    const unitRows = units[unit];
+
+    // Unit header
+    const unitTr = document.createElement('tr');
+    unitTr.className = 'unit-row';
+    unitTr.innerHTML = `<td colspan="18">Unit : ${unit}</td>`;
+    tbody.appendChild(unitTr);
+
+    // Data rows
+    unitRows.forEach(row => {
+      tbody.appendChild(makeRow(sl++, row));
+    });
+
+    // Unit subtotal
+    const sub = aggregate(unitRows);
+    const subTr = document.createElement('tr');
+    subTr.className = 'subtotal-row';
+    subTr.innerHTML = makeTotCells(`Unit ( ${unit} ) Total :`, sub);
+    tbody.appendChild(subTr);
+  });
+
+  // Grand total
+  const grand = aggregate(rows);
+  const grandTr = document.createElement('tr');
+  grandTr.className = 'grand-row';
+  grandTr.innerHTML = makeTotCells('Grand Total :', grand);
+  tbody.appendChild(grandTr);
+
+  updateSummary(rows);
+}
+
+function makeRow(sl, r) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${sl}</td>
+    <td>${r.section_name}</td>
+    <td><strong>${r.total_strength}</strong></td>
+    <td>${r.present}</td><td class="pct">${r.pct_present}</td>
+    <td>${r.absent}</td><td class="pct">${r.pct_absent}</td>
+    <td>${r.leave_count}</td><td class="pct">${r.pct_leave}</td>
+    <td>${r.late}</td><td class="pct">${r.pct_late}</td>
+    <td>${r.wh}</td><td class="pct">${r.pct_wh}</td>
+    <td>${r.unprocess}</td><td class="pct">${r.pct_unprocess}</td>
+    <td>${r.emp_left}</td><td class="pct">${r.pct_left}</td>
+    <td></td>
+  `;
+  return tr;
+}
+
+function makeTotCells(label, a) {
+  return `
+    <td></td><td><strong>${label}</strong></td>
+    <td><strong>${a.total_strength}</strong></td>
+    <td><strong>${a.present}</strong></td><td class="pct">${pct(a.present,a.total_strength)}</td>
+    <td><strong>${a.absent}</strong></td><td class="pct">${pct(a.absent,a.total_strength)}</td>
+    <td><strong>${a.leave_count}</strong></td><td class="pct">${pct(a.leave_count,a.total_strength)}</td>
+    <td><strong>${a.late}</strong></td><td class="pct">${pct(a.late,a.total_strength)}</td>
+    <td><strong>${a.wh}</strong></td><td class="pct">${pct(a.wh,a.total_strength)}</td>
+    <td><strong>${a.unprocess}</strong></td><td class="pct">${pct(a.unprocess,a.total_strength)}</td>
+    <td><strong>${a.emp_left}</strong></td><td class="pct">${pct(a.emp_left,a.total_strength)}</td>
+    <td></td>
+  `;
+}
+
+function aggregate(rows) {
+  return rows.reduce((acc, r) => ({
+    total_strength: (acc.total_strength||0) + (+r.total_strength||0),
+    present:        (acc.present||0)        + (+r.present||0),
+    absent:         (acc.absent||0)         + (+r.absent||0),
+    leave_count:    (acc.leave_count||0)    + (+r.leave_count||0),
+    late:           (acc.late||0)           + (+r.late||0),
+    wh:             (acc.wh||0)             + (+r.wh||0),
+    unprocess:      (acc.unprocess||0)      + (+r.unprocess||0),
+    emp_left:       (acc.emp_left||0)       + (+r.emp_left||0),
+  }), {});
+}
+
+function pct(part, total) {
+  if (!total) return '0.00%';
+  return ((part/total)*100).toFixed(2)+'%';
+}
+
+function updateSummary(rows) {
+  const g = aggregate(rows);
+  document.getElementById('sumStrength').textContent  = g.total_strength || 0;
+  document.getElementById('sumPresent').textContent   = g.present        || 0;
+  document.getElementById('sumAbsent').textContent    = g.absent         || 0;
+  document.getElementById('sumLate').textContent      = g.late           || 0;
+  document.getElementById('sumLeave').textContent     = g.leave_count    || 0;
+  document.getElementById('sumUnprocess').textContent = g.unprocess      || 0;
+}
+
+// ── ADD EMPLOYEE ─────────────────────────────────────────────
+function openAddEmp() {
+  const date = document.getElementById('reportDate').value;
+  document.getElementById('newEmpDate').value = date || new Date().toISOString().split('T')[0];
+  document.getElementById('newEmpCode').value = '';
+  document.getElementById('newEmpName').value = '';
+  document.getElementById('addEmpModal').classList.add('open');
+}
+
+async function addEmployee() {
+  const name    = document.getElementById('newEmpName').value.trim();
+  const secId   = document.getElementById('newEmpSection').value;
+  const code    = document.getElementById('newEmpCode').value.trim();
+  const date    = document.getElementById('newEmpDate').value;
+  const status  = document.getElementById('newEmpStatus').value;
+
+  if (!name) { showToast('Employee name is required', true); return; }
+  if (!secId) { showToast('Please select a section', true); return; }
+
+  try {
+    const r = await fetch('/api/employees', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ emp_code:code||null, emp_name:name, section_id:secId, att_date:date, status })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    closeModal('addEmpModal');
+    showToast(`✅ Employee "${name}" added successfully!`);
+    await loadReport();
+  } catch(e) {
+    showToast('Error: ' + e.message, true);
+  }
+}
+
+// ── FILE UPLOAD ──────────────────────────────────────────────
+function openUpload() {
+  selectedFile = null;
+  document.getElementById('fileInfo').textContent = '';
+  document.getElementById('uploadBtn').disabled = true;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('uploadModal').classList.add('open');
+}
+
+function handleFileSelect(input) {
+  if (input.files.length) {
+    selectedFile = input.files[0];
+    document.getElementById('fileInfo').textContent = `Selected: ${selectedFile.name} (${(selectedFile.size/1024).toFixed(1)} KB)`;
+    document.getElementById('uploadBtn').disabled = false;
+  }
+}
+
+// Drag & drop
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    selectedFile = f;
+    document.getElementById('fileInfo').textContent = `Selected: ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+    document.getElementById('uploadBtn').disabled = false;
+  }
+});
+
+async function uploadFile() {
+  if (!selectedFile) return;
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+
+  document.getElementById('uploadBtn').textContent = '⏳ Uploading…';
+  document.getElementById('uploadBtn').disabled = true;
+
+  try {
+    const r = await fetch('/api/upload', { method:'POST', body:fd });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    closeModal('uploadModal');
+    showToast(`✅ Uploaded! ${d.inserted} inserted, ${d.updated} updated.${d.errors?.length?' ('+d.errors.length+' skipped)':''}`);
+    await loadReport();
+  } catch(e) {
+    showToast('Upload error: ' + e.message, true);
+  } finally {
+    document.getElementById('uploadBtn').textContent = '📤 Upload';
+    document.getElementById('uploadBtn').disabled = false;
+  }
+}
+
+// ── UTILS ────────────────────────────────────────────────────
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError?' error':'');
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3500);
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  const dt = new Date(d + 'T00:00:00');
+  return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+  ov.addEventListener('click', e => { if(e.target===ov) ov.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
